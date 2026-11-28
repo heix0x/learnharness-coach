@@ -1,0 +1,2 @@
+# Mermaid 12.4.0 是 vendored 第三方离线构建，5.5 MB 是预期体积；许可证见 viewer/vendor/README.md。
+BIG_FILE viewer/vendor/mermaid.min.js

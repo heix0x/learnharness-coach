@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>教学状态查看器 | learnharness-coach</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172033;
+      --muted: #52627a;
+      --line: #d8e0ec;
+      --paper: #f6f8fc;
+      --panel: #ffffff;
+      --accent: #1f5fbf;
+      --ok: #2f855a;
+      --warn: #b7791f;
+      --bad: #b83232;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      line-height: 1.55;
+    }
+    a { color: var(--accent); }
+    a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+      outline: 3px solid #ffbf47;
+      outline-offset: 3px;
+    }
+    .skip-link {
+      position: absolute;
+      left: 1rem;
+      top: -4rem;
+      z-index: 10;
+      padding: .6rem 1rem;
+      background: #fff;
+      border: 2px solid var(--accent);
+      border-radius: .5rem;
+    }
+    .skip-link:focus { top: 1rem; }
+    header, main, aside, footer { padding: 1.25rem clamp(1rem, 3vw, 2.5rem); }
+    header {
+      background: #102b4e;
+      color: #fff;
+      border-bottom: 4px solid #4f9dff;
+    }
+    header p { margin: .25rem 0 0; color: #d9e8ff; }
+    nav ul { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; padding: 0; margin: .9rem 0 0; list-style: none; }
+    nav a { color: #fff; text-decoration: underline; text-underline-offset: .2rem; }
+    h1 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.4rem); }
+    h2 { margin: 0 0 .75rem; font-size: 1.35rem; }
+    h3 { margin: 1rem 0 .5rem; font-size: 1.05rem; }
+    .layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); gap: 1.25rem; align-items: start; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: .9rem;
+      padding: 1rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 2px rgb(16 43 78 / 6%);
+    }
+    .graph {
+      min-height: 18rem;
+      border: 1px dashed var(--line);
+      border-radius: .7rem;
+      background: #fbfcff;
+      overflow: auto;
+      padding: .5rem;
+    }
+    #plan-graph svg { max-width: 100%; height: auto; display: block; margin: auto; }
+    #cy-graph { height: 28rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0; }
+    button {
+      font: inherit;
+      min-height: 2rem;
+      padding: .4rem .75rem;
+      border: 1px solid #a7b7cc;
+      border-radius: .5rem;
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    input[type="search"] {
+      font: inherit;
+      min-height: 2.25rem;
+      padding: .35rem .6rem;
+      border: 1px solid #a7b7cc;
+      border-radius: .5rem;
+      min-width: min(24rem, 100%);
+    }
+    label { font-weight: 600; }
+    table { border-collapse: collapse; width: 100%; font-size: .94rem; }
+    caption { text-align: left; font-weight: 700; padding-bottom: .5rem; }
+    th, td { border-bottom: 1px solid var(--line); padding: .55rem .5rem; text-align: left; vertical-align: top; }
+    th { background: #eef3fb; }
+    ol.text-list { padding-left: 1.4rem; }
+    ol.text-list li { margin: .35rem 0; }
+    .status { font-weight: 700; }
+    .status-usable { color: var(--ok); }
+    .status-repair { color: var(--bad); }
+    .status-guessing, .status-unknown { color: var(--warn); }
+    details {
+      border: 1px solid var(--line);
+      border-radius: .6rem;
+      padding: .6rem .8rem;
+      margin: .5rem 0;
+      background: #fbfcff;
+    }
+    details[open] { background: #fff; }
+    summary { cursor: pointer; font-weight: 700; min-height: 1.75rem; }
+    .trace-kind { display: inline-block; font-size: .78rem; font-weight: 800; padding: .1rem .45rem; border-radius: 999px; background: #e5efff; color: #174b91; margin-right: .5rem; }
+    .trace-kind-explain { background: #fff0d6; color: #8a5300; }
+    .trace-kind-counterexample { background: #ffe1e1; color: #952222; }
+    .muted { color: var(--muted); }
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+    figure { margin: 1rem 0; }
+    figcaption { font-size: .9rem; color: var(--muted); margin-top: .35rem; }
+    .annotation svg, .annotation img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: .5rem; background: #fff; }
+    dialog {
+      width: min(40rem, calc(100vw - 2rem));
+      border: 1px solid var(--line);
+      border-radius: .9rem;
+      padding: 1.25rem;
+      color: var(--ink);
+    }
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgb(9 24 43 / 55%); }
+    dialog[open] { display: block; }
+    .dialog-actions { margin-top: 1rem; display: flex; justify-content: flex-end; gap: .5rem; }
+    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+
+  <header>
+    <h1>教学状态查看器</h1>
+    <p>计划 DAG 图 · 知识图谱画布 · 教学轨迹</p>
+    <nav aria-label="查看器内导航">
+      <ul>
+        <li><a href="#plan-section">计划图</a></li>
+        <li><a href="#graph-section">知识图谱</a></li>
+        <li><a href="#trace-section">教学轨迹</a></li>
+        <li><a href="#annotations-section">批注</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="layout">
+    <main id="main-content">
+      <section class="card" id="plan-section" aria-labelledby="plan-heading">
+        <h2 id="plan-heading">计划 DAG 图</h2>
+        <p class="muted" id="plan-topic">主题加载中</p>
+        <div id="plan-graph" class="graph" role="img" aria-label="计划依赖关系图，等价文本见下方计划文本列表"></div>
+        <h3>等价文本：计划依赖列表</h3>
+        <ol id="plan-text-list" class="text-list"></ol>
+      </section>
+
+      <section class="card" id="graph-section" aria-labelledby="graph-heading">
+        <h2 id="graph-heading">知识图谱画布</h2>
+        <p class="muted">滚轮缩放、拖动平移；点击节点查看详情。键盘用户可使用下方等价表格中的按钮。</p>
+        <search>
+          <label for="node-filter">过滤节点与边</label>
+          <div class="toolbar">
+            <input id="node-filter" type="search" aria-describedby="filter-hint">
+            <button type="button" id="zoom-in">放大</button>
+            <button type="button" id="zoom-out">缩小</button>
+            <button type="button" id="zoom-fit">适应画布</button>
+          </div>
+          <p id="filter-hint" class="muted">按标签、状态、推理链或来源过滤；表格与画布同步。匹配数：<span id="filter-count" aria-live="polite">加载中</span></p>
+        </search>
+        <div id="cy-graph" class="graph" role="img" aria-label="可缩放、可点击的知识图谱画布，等价文本见下方节点表"></div>
+        <h3>等价文本：节点表</h3>
+        <table>
+          <caption id="node-table-caption">知识图谱节点及推理链</caption>
+          <thead>
+            <tr><th scope="col">节点</th><th scope="col">状态</th><th scope="col">推理链</th><th scope="col">来源</th><th scope="col">详情</th></tr>
+          </thead>
+          <tbody id="node-rows"></tbody>
+        </table>
+        <h3>等价文本：边列表</h3>
+        <ul id="edge-list"></ul>
+      </section>
+
+      <section class="card" id="trace-section" aria-labelledby="trace-heading">
+        <h2 id="trace-heading">教学轨迹时间线</h2>
+        <p class="muted">每一步以原生 details 展开，内容包括预测、解释、核对或反例。</p>
+        <ol id="trace-list"></ol>
+      </section>
+    </main>
+
+    <aside id="annotations-section" aria-labelledby="annotations-heading">
+      <section class="card">
+        <h2 id="annotations-heading">批注</h2>
+        <p class="muted">批注随主题数据更新，全部内嵌在本页或同级文件中。</p>
+        <div id="annotations"></div>
+      </section>
+      <section class="card">
+        <h2>使用说明</h2>
+        <p>打开同级 <code>data.js</code> 可查看当前主题数据。每个学习主题只更新该文件，本页无需修改。</p>
+        <p>若图形无法渲染，仍可使用页面中的等价文本列表完成阅读。</p>
+      </section>
+    </aside>
+  </div>
+
+  <footer>
+    <p>本页为 learnharness-coach 的离线状态视图。仅使用本地脚本与同级数据，不访问网络。</p>
+  </footer>
+
+  <dialog id="node-dialog" aria-labelledby="dialog-title" closedby="any">
+    <h2 id="dialog-title">节点详情</h2>
+    <dl>
+      <dt><strong>状态</strong></dt><dd id="dialog-status"></dd>
+      <dt><strong>推理链</strong></dt><dd id="dialog-chain"></dd>
+      <dt><strong>来源</strong></dt><dd id="dialog-source"></dd>
+    </dl>
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" autofocus>关闭</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="vendor/mermaid.min.js"></script>
+  <script src="vendor/cytoscape.min.js"></script>
+  <script src="data.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      const data = window.LEARNHARNESS_VIEWER_DATA;
+      const statusText = {
+        unknown: '未测',
+        guessing: '猜测',
+        recognized: '会认',
+        usable: '能用',
+        transferable: '能迁移',
+        repair: '待修复'
+      };
+      const planHost = document.getElementById('plan-graph');
+      const graphHost = document.getElementById('cy-graph');
+      const filterInput = document.getElementById('node-filter');
+      const filterCount = document.getElementById('filter-count');
+      const dialog = document.getElementById('node-dialog');
+      let cy = null;
+
+      if (!data) {
+        document.getElementById('plan-topic').textContent = '数据未加载';
+        planHost.textContent = '请检查同级 data.js 是否存在。';
+        graphHost.textContent = '请检查同级 data.js 是否存在。';
+        return;
+      }
+
+      document.title = `${data.topic || '学习主题'} | 教学状态查看器`;
+      document.getElementById('plan-topic').textContent = `当前主题：${data.topic || '未命名主题'}`;
+
+      function displayStatus(status) {
+        return statusText[status] || status || '未记录';
+      }
+
+      function nodeById(id) {
+        return data.nodes.find((node) => node.id === id);
+      }
+
+      function buildTextAlternatives() {
+        const planList = document.getElementById('plan-text-list');
+        data.nodes.forEach((node) => {
+          const li = document.createElement('li');
+          li.textContent = `${node.label}（${displayStatus(node.status)}）：${node.chain}`;
+          planList.append(li);
+        });
+
+        const rows = document.getElementById('node-rows');
+        data.nodes.forEach((node) => {
+          const tr = document.createElement('tr');
+          tr.dataset.nodeId = node.id;
+          const cells = [node.label, displayStatus(node.status), node.chain, node.source];
+          cells.forEach((value) => {
+            const td = document.createElement('td');
+            td.textContent = value || '—';
+            if (value === displayStatus(node.status)) {
+              td.className = `status status-${node.status}`;
+            }
+            tr.append(td);
+          });
+          const actionTd = document.createElement('td');
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = '查看详情';
+          button.setAttribute('aria-label', `查看节点 ${node.label} 的详情`);
+          button.addEventListener('click', () => openNodeDialog(node.id));
+          actionTd.append(button);
+          tr.append(actionTd);
+          rows.append(tr);
+        });
+
+        const edgeList = document.getElementById('edge-list');
+        data.edges.forEach((edge) => {
+          const li = document.createElement('li');
+          const from = nodeById(edge.source);
+          const to = nodeById(edge.target);
+          const type = edge.type === 'contrast' ? '易混淆对照' : '前提依赖';
+          li.textContent = `${from ? from.label : edge.source} ${type} ${to ? to.label : edge.target}`;
+          edgeList.append(li);
+        });
+      }
+
+      function buildTrace() {
+        const list = document.getElementById('trace-list');
+        (data.trace || []).forEach((step, index) => {
+          const li = document.createElement('li');
+          const details = document.createElement('details');
+          const summary = document.createElement('summary');
+          const badge = document.createElement('span');
+          badge.className = `trace-kind trace-kind-${step.kind}`;
+          badge.textContent = step.kind;
+          summary.append(badge, document.createTextNode(step.title || `步骤 ${index + 1}`));
+          details.append(summary);
+
+          const prompt = document.createElement('p');
+          prompt.textContent = step.prompt || '';
+          details.append(prompt);
+
+          if (step.answer) {
+            const answer = document.createElement('p');
+            answer.textContent = `示例回答：${step.answer}`;
+            details.append(answer);
+          }
+          if (typeof step.confidence === 'number') {
+            const confidence = document.createElement('p');
+            confidence.textContent = `信心：${step.confidence} / 3`;
+            details.append(confidence);
+          }
+          if (step.note) {
+            const note = document.createElement('p');
+            note.textContent = step.note;
+            details.append(note);
+          }
+          li.append(details);
+          list.append(li);
+        });
+      }
+
+      function buildAnnotations() {
+        const host = document.getElementById('annotations');
+        (data.annotations || []).forEach((annotation) => {
+          const figure = document.createElement('figure');
+          figure.className = 'annotation';
+          const caption = document.createElement('figcaption');
+          caption.textContent = annotation.caption || annotation.alt || '批注';
+          if (annotation.type === 'svg' && annotation.svg) {
+            const parsed = new DOMParser().parseFromString(annotation.svg, 'image/svg+xml');
+            if (parsed.documentElement.tagName.toLowerCase() !== 'parsererror' && parsed.documentElement.tagName.toLowerCase() === 'svg') {
+              const svg = document.importNode(parsed.documentElement, true);
+              svg.setAttribute('role', 'img');
+              svg.setAttribute('aria-label', annotation.alt || annotation.caption || '矢量批注');
+              figure.prepend(svg);
+            } else {
+              const text = document.createElement('p');
+              text.textContent = annotation.alt || '矢量批注无法解析。';
+              figure.prepend(text);
+            }
+          } else if (annotation.type === 'image' && annotation.src) {
+            const img = document.createElement('img');
+            img.src = annotation.src;
+            img.alt = annotation.alt || annotation.caption || '图片批注';
+            if (annotation.width) img.width = annotation.width;
+            if (annotation.height) img.height = annotation.height;
+            figure.prepend(img);
+          }
+          host.append(figure);
+        });
+      }
+
+      function openNodeDialog(id) {
+        const node = nodeById(id);
+        if (!node) return;
+        document.getElementById('dialog-title').textContent = node.label;
+        document.getElementById('dialog-status').textContent = displayStatus(node.status);
+        document.getElementById('dialog-chain').textContent = node.chain || '—';
+        document.getElementById('dialog-source').textContent = node.source || '—';
+        dialog.showModal();
+      }
+
+      async function renderPlan() {
+        if (!window.mermaid) {
+          planHost.textContent = '计划图脚本未就绪；请查看下方等价文本列表。';
+          return;
+        }
+        try {
+          window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral' });
+          const result = await window.mermaid.render('plan-diagram', data.planMermaid || 'flowchart LR\n  empty["未提供计划图数据"]');
+          planHost.innerHTML = result.svg;
+          if (result.bindFunctions) result.bindFunctions(planHost);
+        } catch (error) {
+          planHost.textContent = `计划图未能渲染；等价文本仍然可用。原因：${error && error.message ? error.message : '未知错误'}`;
+        }
+      }
+
+      function renderGraph() {
+        if (!window.cytoscape) {
+          graphHost.textContent = '图谱脚本未就绪；请查看下方等价文本表。';
+          return;
+        }
+        const elements = [
+          ...data.nodes.map((node) => ({
+            data: {
+              id: node.id,
+              label: node.label,
+              status: node.status,
+              chain: node.chain,
+              source: node.source
+            }
+          })),
+          ...data.edges.map((edge, index) => ({
+            data: {
+              id: `e${index}`,
+              source: edge.source,
+              target: edge.target,
+              type: edge.type || 'prerequisite'
+            }
+          }))
+        ];
+
+        cy = window.cytoscape({
+          container: graphHost,
+          elements,
+          wheelSensitivity: 0.25,
+          minZoom: 0.35,
+          maxZoom: 3,
+          layout: { name: 'breadthfirst', directed: true, spacingFactor: 1.15, padding: 24 },
+          style: [
+            {
+              selector: 'node',
+              style: {
+                'background-color': '#cbd5e1',
+                'label': 'data(label)',
+                'color': '#172033',
+                'font-size': 12,
+                'text-wrap': 'wrap',
+                'text-max-width': 110,
+                'text-valign': 'center',
+                'text-halign': 'center',
+                'width': 96,
+                'height': 52,
+                'shape': 'round-rectangle',
+                'border-width': 2,
+                'border-color': '#8898ad'
+              }
+            },
+            { selector: 'node[status = "usable"]', style: { 'background-color': '#bbf7d0', 'border-color': '#2f855a' } },
+            { selector: 'node[status = "repair"]', style: { 'background-color': '#fecaca', 'border-color': '#b83232' } },
+            { selector: 'node[status = "guessing"]', style: { 'background-color': '#fde68a', 'border-color': '#b7791f' } },
+            { selector: 'node[status = "transferable"]', style: { 'background-color': '#a7f3d0', 'border-color': '#047857' } },
+            {
+              selector: 'edge',
+              style: {
+                'width': 2,
+                'line-color': '#94a3b8',
+                'target-arrow-color': '#64748b',
+                'target-arrow-shape': 'triangle',
+                'curve-style': 'bezier',
+                'label': 'data(type)',
+                'font-size': 10,
+                'color': '#52627a'
+              }
+            },
+            { selector: 'edge[type = "contrast"]', style: { 'line-style': 'dashed', 'line-color': '#dc2626' } },
+            { selector: '.faded', style: { 'opacity': 0.14 } }
+          ]
+        });
+
+        cy.on('tap', 'node', (event) => openNodeDialog(event.target.id()));
+        applyFilter();
+      }
+
+      function applyFilter() {
+        const term = filterInput.value.trim().toLocaleLowerCase();
+        let shown = 0;
+        data.nodes.forEach((node) => {
+          const haystack = [node.label, node.id, displayStatus(node.status), node.chain, node.source].join(' ').toLocaleLowerCase();
+          const visible = !term || haystack.includes(term);
+          if (visible) shown += 1;
+          if (cy) {
+            const element = cy.getElementById(node.id);
+            if (element && element.length) element.toggleClass('faded', !visible);
+          }
+          const row = document.querySelector(`tr[data-node-id="${node.id}"]`);
+          if (row) row.hidden = !visible;
+        });
+        if (cy) {
+          cy.edges().forEach((edge) => {
+            const sourceVisible = !cy.getElementById(edge.source('id')).hasClass('faded');
+            const targetVisible = !cy.getElementById(edge.target('id')).hasClass('faded');
+            edge.toggleClass('faded', term && !(sourceVisible && targetVisible));
+          });
+        }
+        filterCount.textContent = `${shown} / ${data.nodes.length}`;
+      }
+
+      filterInput.addEventListener('input', applyFilter);
+      document.getElementById('zoom-in').addEventListener('click', () => {
+        if (cy) cy.zoom({ level: Math.min(cy.maxZoom(), cy.zoom() * 1.2), renderedPosition: { x: graphHost.clientWidth / 2, y: graphHost.clientHeight / 2 } });
+      });
+      document.getElementById('zoom-out').addEventListener('click', () => {
+        if (cy) cy.zoom({ level: Math.max(cy.minZoom(), cy.zoom() / 1.2), renderedPosition: { x: graphHost.clientWidth / 2, y: graphHost.clientHeight / 2 } });
+      });
+      document.getElementById('zoom-fit').addEventListener('click', () => {
+        if (cy) cy.fit(undefined, 24);
+      });
+
+      buildTextAlternatives();
+      buildTrace();
+      buildAnnotations();
+      renderPlan();
+      renderGraph();
+      window.learnharnessViewer = { cy, openNodeDialog };
+    })();
+  </script>
+</body>
+</html>
