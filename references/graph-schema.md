@@ -123,22 +123,24 @@ transferable -> repair                              （Practice 发现边界失�
 节点字段：
 
 ```text
-nodes[]: { id, label, status, chain, source, kind? }
+nodes[]: { id, label, status, chain, source, kind?, recurrence_count?, last_failure_mode? }
   id      稳定短标识，与 Markdown 账本 id 一致
   label   可显示名称
   status  unknown/guessing/recognized/usable/transferable/repair
   chain   一句话推理链，不写能力标签
   source  证据来源，例如 “Teach 二次 quiz / <sessionId>”
-  kind    可选；ground/derivation，缺省按 derivation 渲染
+  kind    可选；ground/derivation，缺省按 derivation 渲染（形状：地基为六边形）
+  recurrence_count    可选；缺省 0，查看器详情显示复发次数
+  last_failure_mode   可选；缺省空，查看器详情显示上次断在哪
 ```
 
 边字段：
 
 ```text
 edges[]: { source, target, type }
-  source  前提节点 id
-  target  结论节点 id
-  type    prerequisite 或 contrast
+  source  前提节点 id；type 为 term-support 时改放术语节点 id
+  target  结论节点 id；type 为 term-support 时改放支撑该术语的已确认推理节点
+  type    prerequisite / contrast / term-support
 ```
 
 轨迹字段：
