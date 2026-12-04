@@ -8,6 +8,7 @@ window.LEARNHARNESS_VIEWER_DATA = {
     {
       id: "N1",
       label: "可加字段与求和",
+      kind: "ground",
       status: "usable",
       chain: "金额是可加字段；把金额拖到值区域默认求和，并可举例说明。",
       source: "Measure / selftest-20261127-pivottable"
@@ -17,14 +18,18 @@ window.LEARNHARNESS_VIEWER_DATA = {
       label: "日期统一为月粒度",
       status: "guessing",
       chain: "知道要改成月/年，但说不出为什么必须统一粒度。",
-      source: "Measure / selftest-20261127-pivottable"
+      source: "Measure / selftest-20261127-pivottable",
+      recurrence_count: 2,
+      last_failure_mode: "把粒度当成格式问题，只改了显示格式没改汇总口径"
     },
     {
       id: "N3",
       label: "透视表不自动去重",
       status: "usable",
       chain: "记录不等于交易；重复行会被照算两次，需先核对业务键。",
-      source: "Teach 二次 quiz / selftest-20261127-pivottable"
+      source: "Teach 二次 quiz / selftest-20261127-pivottable",
+      recurrence_count: 1,
+      last_failure_mode: "把记录重复直接当成业务重复"
     },
     {
       id: "N4",
@@ -39,6 +44,14 @@ window.LEARNHARNESS_VIEWER_DATA = {
       status: "transferable",
       chain: "定金/尾款拆行场景不能按订单号去重；要按业务含义判断重复。",
       source: "Practice B/C / selftest-20261127-pivottable"
+    },
+    {
+      id: "N6",
+      label: "记录与交易之分",
+      kind: "ground",
+      status: "recognized",
+      chain: "记录是录入的一行；交易是真实发生的一笔业务。两者不总是相等。",
+      source: "Grounding / 学习者材料引用"
     }
   ],
 
@@ -47,7 +60,8 @@ window.LEARNHARNESS_VIEWER_DATA = {
     { source: "N2", target: "N3", type: "prerequisite" },
     { source: "N3", target: "N4", type: "prerequisite" },
     { source: "N1", target: "N4", type: "prerequisite" },
-    { source: "N5", target: "N3", type: "contrast" }
+    { source: "N5", target: "N3", type: "contrast" },
+    { source: "N6", target: "N3", type: "term-support" }
   ],
 
   planMermaid: `flowchart LR
