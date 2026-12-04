@@ -74,6 +74,19 @@
     #plan-graph svg { max-width: 100%; height: auto; display: block; margin: auto; }
     #cy-graph { height: 28rem; }
     .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0; }
+    .legend { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; margin: .25rem 0 .85rem; font-size: .88rem; }
+    .legend-item { display: inline-flex; align-items: center; gap: .4rem; }
+    .legend-shape {
+      width: 1.1rem;
+      height: .8rem;
+      border: 2px solid #8898ad;
+      border-radius: 2px;
+      background: #f1f5f9;
+    }
+    .legend-shape-ground { border-color: #6d28d9; border-width: 3px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+    .legend-swatch { width: 1rem; height: .8rem; border: 2px solid #8898ad; border-radius: 2px; display: inline-block; }
+    .node-kind { font-weight: 700; }
+    .node-kind-ground { color: #6d28d9; }
     button {
       font: inherit;
       min-height: 2rem;
@@ -174,6 +187,14 @@
       <section class="card" id="graph-section" aria-labelledby="graph-heading">
         <h2 id="graph-heading">知识图谱画布</h2>
         <p class="muted">滚轮缩放、拖动平移；点击节点查看详情。键盘用户可使用下方等价表格中的按钮。</p>
+        <div class="legend" aria-label="图例：形状表示节点类型，颜色表示理解状态">
+          <span class="legend-item"><span class="legend-shape legend-shape-ground" aria-hidden="true"></span>六边形 = 地基（只能原样接受）</span>
+          <span class="legend-item"><span class="legend-shape" aria-hidden="true"></span>方形 = 推导（由已知推出）</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#bbf7d0;border-color:#2f855a" aria-hidden="true"></span>能用</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#fecaca;border-color:#b83232" aria-hidden="true"></span>待修复</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#fde68a;border-color:#b7791f" aria-hidden="true"></span>猜测</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#a7f3d0;border-color:#047857" aria-hidden="true"></span>能迁移</span>
+        </div>
         <search>
           <label for="node-filter">过滤节点与边</label>
           <div class="toolbar">
@@ -189,7 +210,7 @@
         <table>
           <caption id="node-table-caption">知识图谱节点及推理链</caption>
           <thead>
-            <tr><th scope="col">节点</th><th scope="col">状态</th><th scope="col">推理链</th><th scope="col">来源</th><th scope="col">详情</th></tr>
+            <tr><th scope="col">节点</th><th scope="col">类型</th><th scope="col">状态</th><th scope="col">推理链</th><th scope="col">来源</th><th scope="col">详情</th></tr>
           </thead>
           <tbody id="node-rows"></tbody>
         </table>
@@ -225,7 +246,9 @@
   <dialog id="node-dialog" aria-labelledby="dialog-title" closedby="any">
     <h2 id="dialog-title">节点详情</h2>
     <dl>
+      <dt><strong>类型</strong></dt><dd id="dialog-kind"></dd>
       <dt><strong>状态</strong></dt><dd id="dialog-status"></dd>
+      <dt><strong>复发</strong></dt><dd id="dialog-recurrence"></dd>
       <dt><strong>推理链</strong></dt><dd id="dialog-chain"></dd>
       <dt><strong>来源</strong></dt><dd id="dialog-source"></dd>
     </dl>
@@ -252,6 +275,10 @@
         transferable: '能迁移',
         repair: '待修复'
       };
+      const kindText = {
+        ground: '地基',
+        derivation: '推导'
+      };
       const planHost = document.getElementById('plan-graph');
       const graphHost = document.getElementById('cy-graph');
       const filterInput = document.getElementById('node-filter');
@@ -273,6 +300,16 @@
         return statusText[status] || status || '未记录';
       }
 
+      function displayKind(kind) {
+        return kindText[kind] || kindText.derivation;
+      }
+
+      function recurrenceText(node) {
+        const count = typeof node.recurrence_count === 'number' ? node.recurrence_count : 0;
+        if (!count) return '未复发';
+        return `复发 ${count} 次${node.last_failure_mode ? ` · 上次断在：${node.last_failure_mode}` : ''}`;
+      }
+
       function nodeById(id) {
         return data.nodes.find((node) => node.id === id);
       }
@@ -289,13 +326,17 @@
         data.nodes.forEach((node) => {
           const tr = document.createElement('tr');
           tr.dataset.nodeId = node.id;
-          const cells = [node.label, displayStatus(node.status), node.chain, node.source];
-          cells.forEach((value) => {
+          const cells = [
+            { value: node.label },
+            { value: displayKind(node.kind), className: `node-kind${node.kind === 'ground' ? ' node-kind-ground' : ''}` },
+            { value: displayStatus(node.status), className: `status status-${node.status}` },
+            { value: node.chain },
+            { value: node.source }
+          ];
+          cells.forEach((cell) => {
             const td = document.createElement('td');
-            td.textContent = value || '—';
-            if (value === displayStatus(node.status)) {
-              td.className = `status status-${node.status}`;
-            }
+            td.textContent = cell.value || '—';
+            if (cell.className) td.className = cell.className;
             tr.append(td);
           });
           const actionTd = document.createElement('td');
@@ -314,7 +355,8 @@
           const li = document.createElement('li');
           const from = nodeById(edge.source);
           const to = nodeById(edge.target);
-          const type = edge.type === 'contrast' ? '易混淆对照' : '前提依赖';
+          const edgeText = { prerequisite: '前提依赖', contrast: '易混淆对照', 'term-support': '术语支撑' };
+          const type = edgeText[edge.type] || edgeText.prerequisite;
           li.textContent = `${from ? from.label : edge.source} ${type} ${to ? to.label : edge.target}`;
           edgeList.append(li);
         });
@@ -391,7 +433,9 @@
         const node = nodeById(id);
         if (!node) return;
         document.getElementById('dialog-title').textContent = node.label;
+        document.getElementById('dialog-kind').textContent = displayKind(node.kind);
         document.getElementById('dialog-status').textContent = displayStatus(node.status);
+        document.getElementById('dialog-recurrence').textContent = recurrenceText(node);
         document.getElementById('dialog-chain').textContent = node.chain || '—';
         document.getElementById('dialog-source').textContent = node.source || '—';
         dialog.showModal();
@@ -423,6 +467,7 @@
               id: node.id,
               label: node.label,
               status: node.status,
+              kind: node.kind || 'derivation',
               chain: node.chain,
               source: node.source
             }
@@ -463,6 +508,7 @@
                 'border-color': '#8898ad'
               }
             },
+            { selector: 'node[kind = "ground"]', style: { 'shape': 'hexagon', 'border-width': 3 } },
             { selector: 'node[status = "usable"]', style: { 'background-color': '#bbf7d0', 'border-color': '#2f855a' } },
             { selector: 'node[status = "repair"]', style: { 'background-color': '#fecaca', 'border-color': '#b83232' } },
             { selector: 'node[status = "guessing"]', style: { 'background-color': '#fde68a', 'border-color': '#b7791f' } },
@@ -481,6 +527,7 @@
               }
             },
             { selector: 'edge[type = "contrast"]', style: { 'line-style': 'dashed', 'line-color': '#dc2626' } },
+            { selector: 'edge[type = "term-support"]', style: { 'line-style': 'dotted', 'line-color': '#6d28d9', 'target-arrow-color': '#6d28d9' } },
             { selector: '.faded', style: { 'opacity': 0.14 } }
           ]
         });
@@ -493,7 +540,7 @@
         const term = filterInput.value.trim().toLocaleLowerCase();
         let shown = 0;
         data.nodes.forEach((node) => {
-          const haystack = [node.label, node.id, displayStatus(node.status), node.chain, node.source].join(' ').toLocaleLowerCase();
+          const haystack = [node.label, node.id, displayKind(node.kind), displayStatus(node.status), node.chain, node.source, node.last_failure_mode || ''].join(' ').toLocaleLowerCase();
           const visible = !term || haystack.includes(term);
           if (visible) shown += 1;
           if (cy) {
@@ -505,9 +552,9 @@
         });
         if (cy) {
           cy.edges().forEach((edge) => {
-            const sourceVisible = !cy.getElementById(edge.source('id')).hasClass('faded');
-            const targetVisible = !cy.getElementById(edge.target('id')).hasClass('faded');
-            edge.toggleClass('faded', term && !(sourceVisible && targetVisible));
+            const sourceVisible = !edge.source().hasClass('faded');
+            const targetVisible = !edge.target().hasClass('faded');
+            edge.toggleClass('faded', !!term && !(sourceVisible && targetVisible));
           });
         }
         filterCount.textContent = `${shown} / ${data.nodes.length}`;
