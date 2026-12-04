@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] 入口文件里有一张判定表，五行分别覆盖：术语尚未教过 / 术语只需认得 / 命题可从已持有内容推出 / 命题推不出来 / 已知断点复发
 - [x] 每一行都写明落账痕迹的形状，使判定结果可被外部检查
@@ -25,3 +25,4 @@
 - 本票顺带定了后续票要沿用的约定：回归用例统一写进 `docs/regression/cases.md`（07 的走查记录另开 `docs/regression/walkthrough.md`）。
 - 已知下游缺口（不在本票）：`edges[].type` 的投影说明仍只列 `prerequisite`/`contrast`，06 若要渲染 `term-support` 需补一行；`SKILL.md`「零外部依赖」未动，留给 03。
 - 状态仍为 `ready-for-agent`：本地 tracker 无「已关闭」状态值，收票以勾选验收项 + 本节提交指针为准，等 07 走查后再决定是否引入关闭状态。
+- 2026-12-04 补记：维护者要求还原入口文件里三处被压缩的既有条款（「调用后不适用」独立成行、状态账本四条、提问与讲法两条）。还原后本票对 `SKILL.md` 的净增由 9 行变为 13 行，超出票面「个位数」目标；判定表本身仍是 12 行（表头 + 5 行 + 说明）。收口状态已随全仓约定改为 `resolved`。
