@@ -12,12 +12,17 @@
 | --- | --- | --- |
 | `id` | 稳定短标识 | `N1`、`bool-predicate` |
 | `claim` | 可观察动作句 | “能判断某对象是否属于集合 X” |
+| `kind` | 节点类型：地基或推导 | `ground`/`derivation`（缺省 `derivation`） |
 | `prerequisites` | 直接前提 id 列表 | `[N1, N2]` |
 | `status` | 当前理解状态 | `unknown`/`guessing`/`recognized`/`usable`/`transferable`/`repair` |
 | `confidence` | 学习者自评 | 0-3 |
 | `evidence` | 证据摘要 | “二次 quiz 说出适用边界” |
+| `recurrence_count` | 同一断点复发次数 | `0`、`1`、`2` |
+| `last_failure_mode` | 上次失败模式摘要 | “把负号当成绝对值处理” |
 | `session_id` | 来源会话 | `2026-11-27-selftest-01` |
 | `updated_at` | 最后更新时间 | ISO 8601 |
+
+`kind` 的含义：`ground` 表示学习者只能原样接受的地基；`derivation` 表示可由已确认前提推出的命题。旧账本缺该字段或缺该列时一律读作 `derivation`，不报错、不要求迁移；`recurrence_count` 缺省为 `0`，`last_failure_mode` 缺省为空。
 
 状态含义：
 
@@ -34,12 +39,14 @@
 
 可选边属性：
 
-- `kind`：`prerequisite`（默认）或 `contrast`（易混淆对照）；
+- `kind`：`prerequisite`（默认）、`contrast`（易混淆对照）或 `term-support`（术语指向支撑它的已确认推理）；
 - `note`：为什么存在这条依赖，一句话说明。
+
+`term-support` 的方向固定：`from` 是术语节点，`to` 是支撑它的已确认推理节点。它回答“这个词凭什么这么用”，与默认的“前提 -> 结论”方向不同，读取时以 `kind` 为准。旧账本没有这类边时不报错。
 
 ### 会话记录（Session）
 
-每轮追加一条记录：`session_id`、阶段、涉及节点、证据摘要、状态变化。历史记录只追加，不用新结论覆盖旧证据。
+每轮追加一条记录：`session_id`、阶段、涉及节点、证据摘要、状态变化、判定痕迹。判定痕迹写一行，记本次判定属于判定表哪一行、指向哪个节点；它只进账本，不进学习者可见文本。历史记录只追加，不用新结论覆盖旧证据。
 
 ## 状态迁移
 
@@ -69,9 +76,9 @@ transferable -> repair                              （Practice 发现边界失�
 
 ## 节点
 
-| id | claim | prerequisites | status | confidence | evidence | session_id | updated_at |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| N1 | [命题] | [] | unknown | 0 | [证据] | [会话] | [时间] |
+| id | claim | kind | prerequisites | status | confidence | evidence | session_id | recurrence_count | last_failure_mode | updated_at |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| N1 | [命题] | derivation | [] | unknown | 0 | [证据] | [会话] | 0 | | [时间] |
 
 ## 边
 
@@ -84,6 +91,7 @@ transferable -> repair                              （Practice 发现边界失�
 ### [session_id] · [阶段]
 - 观察：[答案、信心、推理摘要]
 - 变化：[节点状态迁移]
+- 判定痕迹：[判定表行 -> 节点 id]
 - 下一步：[入口节点]
 ````
 
@@ -112,12 +120,13 @@ transferable -> repair                              （Practice 发现边界失�
 节点字段：
 
 ```text
-nodes[]: { id, label, status, chain, source }
+nodes[]: { id, label, status, chain, source, kind? }
   id      稳定短标识，与 Markdown 账本 id 一致
   label   可显示名称
   status  unknown/guessing/recognized/usable/transferable/repair
   chain   一句话推理链，不写能力标签
   source  证据来源，例如 “Teach 二次 quiz / <sessionId>”
+  kind    可选；ground/derivation，缺省按 derivation 渲染
 ```
 
 边字段：
@@ -171,10 +180,10 @@ annotations: [
 ## 最小示例（仅演示格式，不代表真实学习者）
 
 ```markdown
-| id | claim | prerequisites | status | confidence | evidence | session_id | updated_at |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| N1 | 能说出判断条件的两个结果 | [] | usable | 2 | 摸底时自行举例 | demo-01 | 2026-11-27T00:00:00Z |
-| N2 | 能用条件控制分支走向 | [N1] | repair | 1 | 二次 quiz 未说明 else 的边界 | demo-01 | 2026-11-27T00:05:00Z |
+| id | claim | kind | prerequisites | status | confidence | evidence | session_id | recurrence_count | last_failure_mode | updated_at |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| N1 | 能说出判断条件的两个结果 | derivation | [] | usable | 2 | 摸底时自行举例 | demo-01 | 0 | | 2026-11-27T00:00:00Z |
+| N2 | 能用条件控制分支走向 | derivation | [N1] | repair | 1 | 二次 quiz 未说明 else 的边界 | demo-01 | 0 | | 2026-11-27T00:05:00Z |
 ```
 
 边示例：
