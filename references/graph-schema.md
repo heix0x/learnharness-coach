@@ -1,0 +1,186 @@
+# 理解账本图结构
+
+本文件定义本 skill 使用的轻量“理解账本”。它是原创的 Markdown 记录约定，不复制 LearnHarness 的 AGPL 原文、代码、数据库结构或提示词。记账目的：让下一轮教学知道“从哪里接上”，而不是给学习者能力打分。
+
+## 核心对象
+
+### 节点（Node）
+
+一个节点表示一个可验证的命题或推理步骤，而不是学科标签。
+
+| 字段 | 含义 | 取值/示例 |
+| --- | --- | --- |
+| `id` | 稳定短标识 | `N1`、`bool-predicate` |
+| `claim` | 可观察动作句 | “能判断某对象是否属于集合 X” |
+| `prerequisites` | 直接前提 id 列表 | `[N1, N2]` |
+| `status` | 当前理解状态 | `unknown`/`guessing`/`recognized`/`usable`/`transferable`/`repair` |
+| `confidence` | 学习者自评 | 0-3 |
+| `evidence` | 证据摘要 | “二次 quiz 说出适用边界” |
+| `session_id` | 来源会话 | `2026-11-27-selftest-01` |
+| `updated_at` | 最后更新时间 | ISO 8601 |
+
+状态含义：
+
+- `unknown`：未测；
+- `guessing`：猜对或说不出推理；
+- `recognized`：能认出，但不能独立推出；
+- `usable`：能在有上下文时推出；
+- `transferable`：能在新情境或反例中推出；
+- `repair`：发现具体断点，待修复。
+
+### 边（Edge）
+
+一条边表示依赖关系：`前提 -> 结论`。只记录“理解前者是理解后者的必要条件”的关系，不记录时间顺序、喜好或能力评分。
+
+可选边属性：
+
+- `kind`：`prerequisite`（默认）或 `contrast`（易混淆对照）；
+- `note`：为什么存在这条依赖，一句话说明。
+
+### 会话记录（Session）
+
+每轮追加一条记录：`session_id`、阶段、涉及节点、证据摘要、状态变化。历史记录只追加，不用新结论覆盖旧证据。
+
+## 状态迁移
+
+```text
+unknown -> guessing/recognized/usable/transferable  （经过 Measure）
+guessing/recognized -> repair                       （quiz 暴露断点）
+repair -> usable -> transferable                    （Teach 与 Practice 通过）
+transferable -> repair                              （Practice 发现边界失效）
+```
+
+迁移规则：
+
+1. 只有首次 quiz 前的摸底可把节点标为 `usable`；讲解中的复述最多标为 `usable`。
+2. `transferable` 需要脱离原语境的变式或反例证据。
+3. 任何节点出现新断点都标回 `repair`，并记录触发它的会话与题目摘要。
+4. 信心与证据冲突时以证据为准，同时保留信心原值供后续对照。
+
+## Markdown 持久化格式
+
+用户要求跨会话保存时，写入项目内 `.codebuddy/learnharness/` 下的 Markdown 文件。文件结构固定为三段。
+
+````markdown
+# 理解账本
+
+- updated_at: [ISO 8601]
+- current_session: [session_id]
+
+## 节点
+
+| id | claim | prerequisites | status | confidence | evidence | session_id | updated_at |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| N1 | [命题] | [] | unknown | 0 | [证据] | [会话] | [时间] |
+
+## 边
+
+| from | to | kind | note |
+| --- | --- | --- | --- |
+| N1 | N2 | prerequisite | [一句话理由] |
+
+## 会话记录
+
+### [session_id] · [阶段]
+- 观察：[答案、信心、推理摘要]
+- 变化：[节点状态迁移]
+- 下一步：[入口节点]
+````
+
+写入纪律：
+
+- 真相来源是 Markdown 文件而非记忆；只追加会话记录，不删除旧证据。
+- 输出给用户时可按阶段裁剪，但文件中保留完整节点、边和会话记录。
+- 状态文件不是用户画像：禁用“聪明/笨/擅长/不擅长”等能力标签。
+
+## 离线查看器数据 schema（`viewer/data.js`）
+
+每次教学结束都要把同一主题的状态投影到 `viewer/data.js`。该文件只定义 `window.LEARNHARNESS_VIEWER_DATA`，不读取网络，也不由页面反向写回。
+
+| 顶层字段 | 必填 | 含义 |
+| --- | --- | --- |
+| `schemaVersion` | 是 | 查看器数据版本，当前为 `1` |
+| `topic` | 是 | 主题名，用于页面标题与计划图说明 |
+| `sessionId` | 是 | 来源会话标识，与 Markdown 账本一致 |
+| `updatedAt` | 是 | ISO 8601 更新时间 |
+| `nodes` | 是 | 知识图谱节点数组 |
+| `edges` | 是 | 依赖/对照边数组 |
+| `planMermaid` | 是 | Mermaid `flowchart` 源文本，表示计划 DAG |
+| `trace` | 是 | 教学轨迹数组，至少含 `quiz`、`explain`、`quiz`、`counterexample` 四类步骤 |
+| `annotations` | 是 | 批注数组，至少支持 `type: "svg"` 与 `type: "image"` |
+
+节点字段：
+
+```text
+nodes[]: { id, label, status, chain, source }
+  id      稳定短标识，与 Markdown 账本 id 一致
+  label   可显示名称
+  status  unknown/guessing/recognized/usable/transferable/repair
+  chain   一句话推理链，不写能力标签
+  source  证据来源，例如 “Teach 二次 quiz / <sessionId>”
+```
+
+边字段：
+
+```text
+edges[]: { source, target, type }
+  source  前提节点 id
+  target  结论节点 id
+  type    prerequisite 或 contrast
+```
+
+轨迹字段：
+
+```text
+trace[]: { kind, title, prompt, answer?, confidence?, note? }
+  kind    quiz / explain / quiz / counterexample（按顺序出现）
+```
+
+批注字段：
+
+```text
+annotations[]:
+  { type: "svg", caption, alt, svg }   // svg 为内联 SVG 文本
+  { type: "image", caption, alt, src, width?, height? } // src 使用 data: URL
+```
+
+selftest 数据片段（与 `viewer/data.js` 一致，仅演示格式）：
+
+```javascript
+nodes: [
+  { id: "N3", label: "透视表不自动去重", status: "usable",
+    chain: "记录不等于交易；重复行会被照算两次。",
+    source: "Teach 二次 quiz / selftest-20261127-pivottable" }
+],
+edges: [
+  { source: "N1", target: "N2", type: "prerequisite" },
+  { source: "N5", target: "N3", type: "contrast" }
+],
+trace: [
+  { kind: "quiz", title: "首次 quiz：重复订单的求和结果", confidence: 2 },
+  { kind: "explain", title: "针对性 explain：记录不等于交易" },
+  { kind: "quiz", title: "二次 quiz：退款变式", confidence: 3 },
+  { kind: "counterexample", title: "反例提问：定金与尾款", confidence: 3 }
+],
+annotations: [
+  { type: "svg", caption: "去重前先核对记录与交易的对应关系", alt: "…", svg: "…" },
+  { type: "image", caption: "内嵌图片批注", alt: "…", src: "data:image/svg+xml;base64,…" }
+]
+```
+
+## 最小示例（仅演示格式，不代表真实学习者）
+
+```markdown
+| id | claim | prerequisites | status | confidence | evidence | session_id | updated_at |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| N1 | 能说出判断条件的两个结果 | [] | usable | 2 | 摸底时自行举例 | demo-01 | 2026-11-27T00:00:00Z |
+| N2 | 能用条件控制分支走向 | [N1] | repair | 1 | 二次 quiz 未说明 else 的边界 | demo-01 | 2026-11-27T00:05:00Z |
+```
+
+边示例：
+
+```markdown
+| from | to | kind | note |
+| --- | --- | --- | --- |
+| N1 | N2 | prerequisite | 不知道判断结果，就无法选择正确的分支 |
+```
