@@ -92,6 +92,6 @@ disable-model-invocation: true
 ## 按需加载
 
 - 需要阶段细节、提问顺序、停止条件：`references/method.md`
-- 需要阶段话术、反例提问模板、走查记录模板：`references/prompts.md`
+- 需要阶段话术、反例提问模板、地基三类措辞（请出来 / 就地补 / 拒绝糊缺口）、走查记录模板：`references/prompts.md`
 - 需要理解账本字段、状态迁移、Markdown 持久化格式：`references/graph-schema.md`
 - 需要地基判据、正反例与放置方式原理：`references/foundations.md`
