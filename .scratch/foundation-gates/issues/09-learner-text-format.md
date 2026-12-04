@@ -4,7 +4,7 @@
 
 **Blocked by:** 无（可立即开始）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] 规则写进必读区（入口文件或方法细则的通用约束），不放进按需加载的文件
 - [x] 约束写成"宿主不保证渲染时用纯文本"，不写成"禁止 Markdown"——只禁不渲染的那几类
