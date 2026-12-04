@@ -16,7 +16,7 @@ window.LEARNHARNESS_VIEWER_DATA = {
     {
       id: "N2",
       label: "日期统一为月粒度",
-      status: "guessing",
+      status: "repair",
       chain: "知道要改成月/年，但说不出为什么必须统一粒度。",
       source: "Measure / selftest-20261127-pivottable",
       recurrence_count: 2,
@@ -49,7 +49,7 @@ window.LEARNHARNESS_VIEWER_DATA = {
       id: "N6",
       label: "记录与交易之分",
       kind: "ground",
-      status: "recognized",
+      status: "usable",
       chain: "记录是录入的一行；交易是真实发生的一笔业务。两者不总是相等。",
       source: "Grounding / 学习者材料引用"
     }

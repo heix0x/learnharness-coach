@@ -22,7 +22,7 @@
 - 2026-12-04 · 实现完成，已并入 `feat/foundation-gates`（合并提交 `1a21a73`；票内提交 `f5b0a18` 用例、`30b990b` 实现）。
 - 落点：`SKILL.md` 五判定表 + 两处 `references/foundations.md` 指针（净增 9 行）；`references/foundations.md`（判据、放/请出来、正反例、学习者侧验收、确认问题）；`references/graph-schema.md`（节点 `kind=ground|derivation` 缺省推导、边 `term-support` 方向、`recurrence_count`/`last_failure_mode`、会话「判定痕迹」、`nodes[].kind` 可选投影）；`docs/regression/cases.md` 用例 1 与用例格式。
 - 回放验收挂在 07 号票：本票只保证规则与痕迹形状就位，是否真触发要由走查判断。
-- 本票顺带定了后续票要沿用的约定：回归用例统一写进 `docs/regression/cases.md`（07 的走查记录另开 `docs/regression/walkthrough.md`）。
+- 本票顺带定了后续票要沿用的约定：回归用例统一写进 `docs/regression/cases.md`（07 的走查记录另开 `docs/regression/walkthrough-2026-12-04.md`）。
 - 已知下游缺口（不在本票）：`edges[].type` 的投影说明仍只列 `prerequisite`/`contrast`，06 若要渲染 `term-support` 需补一行；`SKILL.md`「零外部依赖」未动，留给 03。
-- 状态仍为 `ready-for-agent`：本地 tracker 无「已关闭」状态值，收票以勾选验收项 + 本节提交指针为准，等 07 走查后再决定是否引入关闭状态。
-- 2026-12-04 补记：维护者要求还原入口文件里三处被压缩的既有条款（「调用后不适用」独立成行、状态账本四条、提问与讲法两条）。还原后本票对 `SKILL.md` 的净增由 9 行变为 13 行，超出票面「个位数」目标；判定表本身仍是 12 行（表头 + 5 行 + 说明）。收口状态已随全仓约定改为 `resolved`。
+- （当时）状态仍为 `ready-for-agent`：本地 tracker 无「已关闭」状态值，收票以勾选验收项 + 本节提交指针为准，等 07 走查后再决定是否引入关闭状态。
+- 2026-12-04 补记：维护者要求还原入口文件里三处被压缩的既有条款（「调用后不适用」独立成行、状态账本四条、提问与讲法两条）。还原后本票对 `SKILL.md` 的净增由 9 行变为 13 行，超出票面「个位数」目标；判定表本体 7 行（表头 + 分隔 + 5 行），连引导句与表下说明共 9 行。收口状态已随全仓约定改为 `resolved`。
