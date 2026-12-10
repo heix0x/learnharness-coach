@@ -1,0 +1,3 @@
+* text=auto eol=lf
+viewer/vendor/*.min.js -text
+*.zip binary
